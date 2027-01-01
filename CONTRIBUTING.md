@@ -15,18 +15,39 @@ Both successful improvements and well-documented negative experimental results a
 4. Explore the source directories and their respective README files.
 5. Open an issue describing your proposed contribution before making substantial architectural changes.
 
+
 ## Areas of Contribution
 
 | Research Area | Potential Investigations |
 |---|---|
-| Signal Processing | Filter design, polyphase decomposition, window functions, FFT architectures and acoustic feature extraction |
-| Speech Recognition | Alternative classifiers, temporal modeling, speaker adaptation and improved recognition accuracy |
+| Signal Processing | Polyphase FIR optimization, window functions, FFT architectures, Mel filter banks and cepstral feature selection |
+| Speech Recognition | Alternative classifiers, temporal modeling, speaker adaptation and recognition accuracy |
+| Acoustic Robustness | Noise tolerance, microphone positioning, voice activity detection and utterance segmentation |
+| Unknown-Speech Rejection | Confidence estimation, unsupported command rejection and false acceptance analysis |
 | Model Optimization | Quantization, pruning, knowledge distillation and memory-efficient neural networks |
-| FPGA Architecture | Parallel processing, pipelining, BRAM optimization, DSP utilization and timing closure |
+| FPGA Architecture | Parallel processing, pipelining, BRAM optimization, DSP utilization, timing closure and DRC resolution |
 | FPGA-Only Control | Migration from the hybrid FPGA–ESP32 architecture to FPGA-native peripheral control |
-| Verification | Numerical equivalence, testbench development, hardware validation and fault detection |
+| Performance Analysis | End-to-end latency, power consumption, computational efficiency and hardware resource trade-offs |
+| Experimental Validation | Independent evaluation across speakers, recording sessions and acoustic environments |
+| Verification | Numerical equivalence, RTL testbenches, physical hardware validation and fault detection |
 | Integration | Improved virtual demonstrations, portability and diagnostic interfaces |
-| Documentation | Mathematical derivations, technical explanations and reproducible experiments |
+| Documentation | Mathematical derivations, literature reviews and reproducible experimental methodologies |
+
+### Open Research Problems
+
+The v1.0.0 implementation establishes a reproducible baseline rather
+than a final solution to every research problem.
+
+The historical independent recognition accuracy of 88.33% applies
+to one enrolled speaker. Recognition performance may vary with
+speaker characteristics, enrollment quality and recording conditions.
+
+Contributors are encouraged to investigate these limitations through
+controlled experiments, mathematical analysis and reproducible
+hardware verification.
+
+Both successful improvements and well-documented negative results
+are considered valuable contributions.
 
 ## FPGA-Only Control Architecture
 

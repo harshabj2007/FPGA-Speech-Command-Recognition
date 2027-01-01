@@ -1,0 +1,26 @@
+\Needspace{5\baselineskip}
+\section{UART and smart-home integration}
+\subsection{Three separate wire interfaces}
+Raw acquisition PCM1 serves enrollment only. TRC1 streams microphone samples together with result snapshots on USB UART at 2 Mbaud. Its 860 bytes comprise a 24-byte header, 64-byte event, 768-byte PCM payload and CRC32. The host validates framing, format, continuity, CRC and event fields; a valid DONE with 768 feature codes and no faults/gaps is eligible for forwarding. Result sequence and segment identifiers are checked for monotonicity. Python does not predict a new command from the PCM. Replaying a hardware-selected segment for diagnosis is a separate test.
+The optional PCN2 peripheral build transmits a 44-byte CRC16-protected diagnostic result at 115200 baud, 8N1, using T6 (PMOD C JC1\_P) to ESP32 GPIO16 RX with common ground. Verify the current board constraints before wiring. The ESP32 implements result parsing and peripheral mapping, not inference. Physical motor power and actuators must remain disconnected during diagnostic-only testing. Historical DTW actuation is not fresh CNN actuation validation.
+\subsection{Virtual transport}
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[node distance=6mm,b/.style={draw=accent!65,fill=pale,rounded corners=2pt,align=center,text width=108mm,minimum height=8mm},ar/.style={-{Latex},thick,draw=accent}]
+\node[b](a){FPGA TRC1 over USB UART};
+\node[b,below=of a](b){Host parser: integrity and event gate};
+\node[b,below=of b](c){CMD1 payload, AES-GCM authentication/encryption};
+\node[b,below=of c](d){HTTPS publish to fresh isolated ntfy topic};
+\node[b,below=of d](e){Cirkit ESP32 WebSocket subscriber: authenticate, decode, display};
+\draw[ar](a)--(b);\draw[ar](b)--(c);\draw[ar](c)--(d);\draw[ar](d)--(e);
+\end{tikzpicture}
+\caption{Virtual path. No physical ESP32 is required; recognition stays on the FPGA.}
+\end{figure}
+The twelve-byte CMD1 payload contains four-byte magic, version, class, two-byte segment, source, reserved and CRC16. It contains no recording or model scores. A dedicated relay key outside the repository and fresh 128-bit random session topic isolate sessions. AES-GCM uses a session-derived key (HMAC-SHA256 with the relay context), AAD \src{fpga-cmd-v2}, and a 12-byte nonce encoding a strictly increasing 32-bit sequence. A fresh session is required on restart; nonce reuse under a key must not occur. The host uses normal HTTPS certificate verification. The simulator WebSocket TLS path is not certificate-verified; application authentication protects payload integrity but the public relay can observe traffic timing or deny service. CRC is not authentication. No retry or guaranteed-delivery claim is made. Disconnect clears simulator outputs.
+\subsection{Operator workflow}
+\begin{enumerate}
+\item Program a successfully activated personalized trace bitstream and connect the FPGA by USB. The simulator is not a substitute microphone.
+\item Run \src{bash scripts/launch_cirkit.sh --live}. The launcher opens the configured Cirkit project and two terminal windows using the system terminal preference when available (with fallback or explicit override).
+\item Copy the fresh runtime session input shown by the credentials terminal into the fresh Cirkit simulation. Wait for the WebSocket connected message before proceeding.
+\item In the live bridge terminal press Enter when prompted, then speak a canonical command. Watch the serial monitor and resulting virtual output. A synthetic test such as \src{--test LIGHT1_ON} deliberately emits a fabricated result and requires no speech; it only verifies transport.
+\end{enumerate}
+The project URL is \href{https://app.cirkitdesigner.com/project/278547bd-b46b-4d09-9ea1-d59be17c03e9}{FPGA UART to Cirkit project}. The operator confirmed single synthetic delivery, live forwarding and successful launcher automation, while reporting inaccurate recognition in live use. These are separate from an all-class acceptance record. No full virtual acceptance accuracy or new physical device actuation is claimed.

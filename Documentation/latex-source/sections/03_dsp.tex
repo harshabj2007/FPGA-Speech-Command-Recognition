@@ -1,0 +1,142 @@
+\Needspace{5\baselineskip}
+\section{Fixed-point signal processing}
+\subsection{Rational resampling}
+The exact conversion ratio is
+\[
+ \frac{16000}{48828.125}=\frac{1024}{3125}=\frac{L}{M}.
+\]
+Upsampling by \(L\) inserts zeros, \(u[k]=x[k/L]\) for \(L\mid k\), zero otherwise. Low-pass convolution followed by downsampling is \(v[k]=\sum_n x[n]h[k-nL]\), \(z[m]=v[mM]\). The common intermediate frequency is 50 MHz, with a theoretical usable band below the destination Nyquist frequency, 8 kHz. Neither the zero sequence nor the dense intermediate grid needs to be materialized.
+\subsubsection{Polyphase derivation and memory}
+Write \(mM=qL+r,\ 0\le r<L\). Then the output at a compensated delay of \(31L\) is
+\[
+ v[mM+31L]=\sum_n x[n]h[(q+31-n)L+r].
+\]
+In the actual design, \(p=\lfloor r/8\rfloor\in[0,127]\), with 62 taps \(C_{p,i}\) stored in Q16; the expanded equivalent filter satisfies \(h[jL+r]=C_{p,61-j}/2^{16}\) for \(0\le j<62\). Setting \(i=n-q+30\) gives the implemented convolution:
+\[
+ z[m]=\sat_{24}\left(\RF\left(2^{-16}
+   \sum_{i=0}^{61} C_{p,i}x[q-30+i]\right)\right).
+\]
+The phase accumulator needs only the quotient and remainder update by \(M\), not a large intermediate buffer. In 1024 successive outputs the integer input index advances three samples 971 times and four samples 53 times. Fractional phase binning differs from the exact phase by at most \(7/1024\) input periods (0.14 microseconds). The centered support needs 31 future input samples (634.88 microseconds); negative indices and flushed samples are treated as zero. With \(N\) original input samples, 64 flush zeros and a strict look-ahead requirement, output count is
+\[
+ N_o=\max(0,\lceil (N+64-31)L/M\rceil).
+\]
+The bank has 128 phases padded to 64 words each, four banks of 2048 signed words, 16 KiB total versus 124 KiB for 1024 unpadded 62-tap phases. Arithmetic compares the same expanded filter:
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+Convolution evaluation strategy & Multiplications/s\\\midrule
+Dense intermediate, all taps & \(3.1744\times10^{12}\)\\
+Skip inserted zeros, all intermediate positions & \(3.10\times10^9\)\\
+Dense convolution, retain only outputs & \(1.015808\times10^9\)\\
+Skip zeros and compute retained outputs (polyphase) & \(992000\)\\
+\bottomrule
+\end{tabular}
+\end{center}
+The last two optimizations together constitute the arithmetic advantage of polyphase, not a reduction below the 62 nonzero products actually required per output. At 100 MHz, the core schedules approximately 126 cycles per output; the bridge feeds accepted inputs with 200-cycle spacing and reserves drain time. This is service time, not utterance latency. The verified ROM DC sums lie between 65529 and 65542. The worst absolute product sum using PCM24 is bounded by \(1008369401856<2^{40}\); a signed 41-bit accumulator suffices for these coefficients, while RTL uses 48 bits. Conventional convolution of the expanded ROM and polyphase agree exactly; a separate SciPy filter is not the same filter (observed RMS difference \(8.80618\times10^{-5}\) FS).
+\subsubsection{Tap and frequency-response investigation}
+For a fixed phase, define \(H_p(f)=2^{-16}\sum_{i=0}^{61} C_{p,i}e^{-j2\pi fi/f_\mathrm{mic}}\). The envelope below is a per-phase response, not a single time-invariant response of the rational system. Candidate Kaiser window designs were compared against provisional masks: 0.05 dB to 6 kHz, 0.30 dB to 7 kHz, 30 dB rejection from 9 kHz, and 55 dB from 10 kHz. The plotted sweep uses Q16 coefficients and a Kaiser beta of 5, cutoff 8 kHz. It is a controlled alternative bank, not a reconstruction of the original floating-point design. For candidate even tap count \(K\), let \(u=i-(K/2-1)-p/128\), \(\omega=2(8000)/f_\mathrm{mic}\). The candidate is
+\[
+ \tilde h_p[i]=\omega\,\operatorname{sinc}(\omega u)
+ \frac{I_0(5\sqrt{\max(0,1-(2u/K)^2)})}{I_0(5)} ,
+ \quad C_{p,i}=\RF\left(\frac{2^{16}\tilde h_p[i]}{\sum_j\tilde h_p[j]}\right),
+\]
+where \(\operatorname{sinc}(x)=\sin(\pi x)/(\pi x)\) and \(I_0\) is the modified Bessel function of order zero. The smallest passing even candidate is 62 taps; the retained bank has measured values 0.0161, 0.2536, 30.544 and 56.511 dB respectively. This is a filter-level design criterion, not proof of classification optimality.
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}\begin{axis}[reportaxis,xlabel={Frequency (kHz)},ylabel={Magnitude (dB)},ymin=-100,ymax=2]
+\addplot[blue] table[col sep=comma,x=f_khz,y=min_db]{figures/resampler_response.csv};
+\addplot[red] table[col sep=comma,x=f_khz,y=max_db]{figures/resampler_response.csv};
+\legend{Minimum phase magnitude,Maximum phase magnitude}
+\end{axis}\end{tikzpicture}
+\caption{Envelope of the deployed Q16 polyphase FIR bank.}
+\end{figure}
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}\begin{axis}[reportaxis,xlabel={Even tap count},ylabel={Stopband attenuation (dB)}]
+\addplot[blue,mark=none] table[col sep=comma,x=taps,y=sb9]{figures/fir_taps.csv};
+\addplot[red,mark=none] table[col sep=comma,x=taps,y=sb10]{figures/fir_taps.csv};
+\addplot[blue,dashed] coordinates{(16,30)(128,30)};
+\addplot[red,dashed] coordinates{(16,55)(128,55)};
+\legend{From 9 kHz,From 10 kHz,9 kHz limit,10 kHz limit}
+\end{axis}\end{tikzpicture}
+\caption{Candidate FIR stopband sweep; selection also requires both passband constraints.}
+\end{figure}
+\subsection{Framing and window}
+At 16 kHz, frames contain 400 samples (25 ms) with hop 160 (10 ms). For \(N_o\ge400\), \(T=1+\lfloor(N_o-400)/160\rfloor\); otherwise there is no complete frame. A legal utterance contains 2--320 frames; the software checks resampled length 560--51440 samples. Multiplication by the periodic Hann,
+\[
+ w[n]=\tfrac12-\tfrac12\cos(2\pi n/400),\quad 0\le n<400,
+\]
+reduces edge discontinuities, trading main-lobe width for sidelobe attenuation. The symmetric alternative uses denominator 399. Actual coefficients are Q17; after multiplication the hardware applies fixed-point rounding. The experiment compares both, rectangular and Kaiser alternatives:
+\begin{center}\begin{tabular}{lrr}\toprule
+Window & First-null width (Hz)& Peak sidelobe (dB)\\\midrule
+Rectangular&80.08&-13.26\\
+Periodic Hann&159.91&-31.47\\
+Symmetric Hann&160.40&-31.47\\
+Actual Q17 Hann&159.91&-31.47\\
+Kaiser \(\beta=4.8\)&146.00&-35.31\\\bottomrule
+\end{tabular}\end{center}
+The candidate Kaiser meets a provisional width limit of 200 Hz and sidelobe limit of \(-35\) dB. It was not substituted into the validated recognition pipeline: a better sidelobe figure alone does not demonstrate better command recognition.
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}\begin{axis}[reportaxis,xlabel={Frequency offset (Hz)},ylabel={Relative magnitude (dB)},xmin=0,xmax=500,ymin=-80,ymax=0]
+\addplot[gray] table[col sep=comma,x=f_hz,y=rect]{figures/window_response.csv};
+\addplot[blue] table[col sep=comma,x=f_hz,y=q17]{figures/window_response.csv};
+\addplot[red] table[col sep=comma,x=f_hz,y=kaiser]{figures/window_response.csv};
+\legend{Rectangular,Deployed Q17 Hann,Kaiser candidate}
+\end{axis}\end{tikzpicture}
+\caption{Window spectra normalized to their DC magnitude.}
+\end{figure}
+\subsection{FFT and power}
+A frame is padded by 112 zeros. For \(N=512\), the DFT is \(X[k]=\sum_{n=0}^{N-1}x_w[n]e^{-j2\pi kn/N}\). Splitting even/odd indices gives \(X[k]=E[k]+W_N^kO[k]\) and \(X[k+N/2]=E[k]-W_N^kO[k]\), where \(W_N=e^{-j2\pi/N}\). Recursion gives the radix-2 decimation-in-time algorithm \cite{fft}, with bit-reversed input order and \(N\log_2N/2=2304\) butterflies instead of 262144 direct complex products. Nine stages each divide by two; arithmetic shifts, Q17 twiddle multiplication with integer rounding, and signed 24-bit saturation make the result an approximation to \(X[k]/512\), not the unscaled DFT. Zero padding yields 31.25 Hz bin spacing, not improved physical resolving power over the 25 ms frame.
+For integer real and imaginary results \(r_k,j_k\), the power ROM interface uses
+\[
+ P_k=\min(2^{40}-1,\lfloor(r_k^2+j_k^2+64)/128\rfloor),\quad 0\le k\le256 .
+\]
+With PCM24 normalized by \(2^{23}\), and the output interpreted as Q30, this corresponds to \(|X[k]|^2/512\) for normalized input, neglecting rounding. There is no additional doubling of the positive-frequency bins.
+\subsection{Mel filtering, log and DCT}
+The ideal filter-bank motivation is local spectral integration: neighboring FFT bins are pooled into overlapping triangular bands whose centers are nonuniform in frequency, yielding a lower-dimensional description of spectral envelope. The usual HTK coordinate \(m(f)=2595\log_{10}(1+f/700)\) motivates this geometry; the deployed ROM, not a regenerated floating approximation, defines the actual weights \cite{mfcc}.
+For each band \(b\), at most 32 stored pairs of bin index and unsigned Q17 weight \(W_{b,i}\) are used:
+\[
+ E_b=\min(2^{48}-1,\lfloor(\sum_i W_{b,i}P_{k_{b,i}}+65536)/2^{17}\rfloor).
+\]
+There are 40 bands and 466 nonzero weights in the decoded bank, rather than 10280 products for a dense 40-by-257 bank.
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}\begin{axis}[reportaxis,xlabel={Frequency (Hz)},ylabel={Decoded weight},xmin=0,xmax=8000,xtick={0,1000,2000,3000,4000,5000,6000,7000,8000}]
+\pgfplotsinvokeforeach{1,5,10,15,20,25,30,35,40}{\addplot+[no marks] table[col sep=comma,x=f_hz,y=b#1]{figures/mel_banks.csv};}
+\end{axis}\end{tikzpicture}
+\caption{Nine representative filters of the 40 deployed bands, decoded from generic ROM.}
+\end{figure}
+The log stage normalizes each positive integer energy \(E\) as \(E=2^j(1+u)\), \(j=\lfloor\log_2 E\rfloor\), \(0\le u<1\). Then \(\ln(E2^{-30})=(j-30)\ln2+\ln(1+u)\). The implementation uses 16 truncated fraction bits, a 257-entry log-mantissa LUT in Q17, linear interpolation with 8-bit residual, and Q17 exponent constant 90852. Codes below 108 map to \(-2112631\), approximating the log floor \(\ln(10^{-7})\). The deterministic numerical sweep gave maximum absolute error \(4.163\times10^{-5}\) and RMS \(1.926\times10^{-5}\) against the reference.
+The retained orthonormal DCT-II rows are
+\[
+ c_k=\sqrt{2/40}\sum_{b=0}^{39}\ell_b\cos[\pi k(b+1/2)/40],
+ \quad k=1,\ldots,16.
+\]
+The constant row \(k=0\) is discarded; Q17 ROM multiplication and ties-away rounding produce signed 32-bit Q17 coefficients. The basis is orthogonal in exact arithmetic; decorrelation in data is approximate, not guaranteed. Deterministic fixture energy retention was 95.36\% for the selected nonconstant coefficients, not speech accuracy.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}\begin{semilogxaxis}[reportaxis,xlabel={Energy (linear Q30-decoded units)},ylabel={Log error},scaled y ticks=true,xtick={1e-9,1e-7,1e-5,1e-3,1e-1,10,1000,100000}]
+\addplot[blue,mark=none] table[col sep=comma,x=energy,y=error]{figures/log_error.csv};
+\end{semilogxaxis}\end{tikzpicture}
+\caption{Integer log approximation error on deterministic probes relative to the floored real log.}
+\end{figure}
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}\begin{axis}[reportaxis,xlabel={Retained nonconstant coefficients},ylabel={AC energy retained (\%)},ymin=0,ymax=100]
+\addplot[blue,mark=none] table[col sep=comma,x=coefficients,y=percent]{figures/cepstral_retention.csv};
+\addplot[red,dashed] coordinates{(16,0)(16,100)};
+\end{axis}\end{tikzpicture}
+\caption{DCT energy retention on deterministic non-speech fixtures, not a speech-accuracy curve.}
+\end{figure}
+\FloatBarrier
+\subsection{Utterance normalization and temporal interpolation}
+For coefficient \(k\), with integer feature codes \(c_{t,k}\), compute
+\[
+ \mu_k=\RN(T^{-1}\sum_t c_{t,k}),\quad
+ v_k=\RN(T^{-1}\sum_t(c_{t,k}-\mu_k)^2),\quad
+ \sigma_k=\max(65536,\lfloor\sqrt{v_k}\rfloor).
+\]
+The sigma floor is 0.5 in Q17 units. For each output position \(i=0,\ldots,47\), write \(i(T-1)=47q+r\). Interpolation before division gives
+\[
+ u_{i,k}=\sat_{[-126,126]}\left[
+ \RN\left(\frac{30[(47-r)c_{q,k}+r c_{\min(q+1,T-1),k}-47\mu_k]}
+ {47\sigma_k}\right)\right].
+\]
+The result is 768 signed bytes; the network's floating training input is \(u/32\). This transform mitigates overall feature offsets and duration variation; it does not make dissimilar phonemes identical or guarantee speaker invariance. Integer variance, rounding and endpoint handling must match both RTL and the reference.

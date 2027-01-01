@@ -1,0 +1,2 @@
+# Install this using the PyTorch CPU wheel index, after acquisition requirements.
+torch==2.9.1

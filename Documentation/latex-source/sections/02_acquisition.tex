@@ -1,0 +1,32 @@
+\Needspace{9\baselineskip}
+\section{Acquisition, buffering and voice activity}
+\subsection{Clocking and digital samples}
+The Boolean board uses a Spartan-7 XC7S50-CSGA324-1 at 100 MHz. An INMP441 supplies a left-channel, signed 24-bit I2S word \cite{inmp}. The receiver derives a bit clock of 3.125 MHz and one 64-bit stereo frame per 2048 system clocks:
+\[
+ f_\mathrm{mic}=\frac{100\times10^6}{2048}=48828.125\ \mathrm{Hz},
+ \quad T_\mathrm{mic}=20.48\ \mu\mathrm{s}.
+\]
+The integer WAV rate of 48828 Hz is a container approximation, not the rate used to derive the rational filter. The board pin assignment is F14 clock, B13 SCK, A13 WS, B14 SD, U11 USB UART TX; all microphone signals use the board's 3.3 V logic.
+\subsection{Acquisition transport}
+The raw PCM1 format uses 256 signed 24-bit samples (768 payload bytes), a 28-byte header and a four-byte CRC-32, for 800 bytes. Absolute sample indices reveal discontinuities independently of CRC. The line is 2 Mbaud, 8N1; each byte takes ten line bits. Thus
+\[
+ R_\mathrm{line}=200000\ \mathrm{B/s},\qquad
+ R_\mathrm{PCM}=\frac{800}{256}f_\mathrm{mic}=152587.89\ \mathrm{B/s}.
+\]
+TRC1 diagnostics expand the packet to 860 bytes and require 164031.98 B/s. A parser may reject invalid length, CRC or continuity and resynchronize. No lost samples may be silently inserted into a training recording.
+\subsection{DC removal and activity measurement}
+The activity detector applies the integer first-order high-pass recursion
+\[
+ y[n]=x[n]-x[n-1]+\left\lfloor\frac{63y[n-1]}{64}\right\rfloor.
+\]
+Ignoring floor error, \(H(z)=(1-z^{-1})/(1-(63/64)z^{-1})\), giving a DC zero and stable real pole. This is a detector-only path; history retains unfiltered samples. The detector uses a 1024-sample window and 512-sample hop, i.e. 20.97152 ms and 10.48576 ms. The mean absolute activity \(m_k=\lfloor\sum |y|/1024\rfloor\) is smoothed asymmetrically: for a rising value use \(E_k=E_{k-1}+\lfloor(m_k-E_{k-1})/4\rfloor\), otherwise divide the difference by two. The initialization uses the first measurement. Calibration of 64 frames finishes after 33280 samples (0.6815744 s). The noise estimator updates slowly when idle and below onset, with a shift of seven, and is floored at one.
+\[
+ \theta_{on}=\max(2N,300),\qquad
+ \theta_{off}=\max(N+\lfloor N/4\rfloor,150).
+\]
+A start requires five consecutive frames meeting both raw and smoothed onset tests. A release requires 25 consecutive frames with smoothed activity strictly below the release threshold.
+\subsection{Boundaries and adaptive tail}
+History preserves 8192 samples before onset (167.77216 ms). The base release deadline extends 2048 samples after the last detection boundary. Let \(P\) denote the selected raw activity peak including the previous four frames and \(A\) the last raw-active anchor. The low-energy case \(P<16N\) uses the legacy deadline; \(16N\le P<64N\) selects 12 hops and \(P\ge64N\) selects four. If \(d\) is the legacy deadline, correction is bounded by \(\min(d,A+512\tau)\) for a selected nonzero tail. The implementation preserves a monotone safe read limit, internal speech gaps and legal segment merging before release.
+History has \(2^{15}\) signed 16-bit words (64 KiB); storing \(x\gg8\) and expanding by \(2^8\) discards eight bits. Reconstruction error \(x-256\lfloor x/256\rfloor\) lies in \([0,255]\). History is distinct from raw 24-bit acquisition.
+\subsection{Qualification}
+The UART counter simulation verified 1024 frames with no data or start/stop errors and 198807.16 B/s. A 600-second physical measurement received 119291904 bytes at 198817.40 B/s, with zero steady-state sequence errors after warmup, but one startup error. Full-session integrity failed. A modulo-256 counter cannot detect every multiple-of-256 omission; PCM CRC and absolute indices provide stronger evidence. FIFO stress covered empty/full, wraparound, simultaneous read/write and overflow. Acquisition routed timing: WNS 0.459 ns, WHS 0.057 ns; 2786 LUTs, 535 registers, no BRAM or DSP, no DRC findings.

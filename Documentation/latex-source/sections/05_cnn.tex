@@ -1,0 +1,53 @@
+\Needspace{5\baselineskip}
+\section{Personalized temporal CNN and integer inference}
+\subsection{Temporal architecture}
+Let \(U\in\mathbb Z^{48\times16}\) be the normalized codes. On the training path \(X_{c,t}=U_{t,c}/32\). Each of the two independent branches uses convolution, ReLU and stride-two max-pooling three times. For layer \(\ell\),
+\[
+ Z_{j,t}^{(\ell)}=b_j^{(\ell)}
+ +\sum_{c=0}^{C_{\ell-1}-1}\sum_{r=0}^{K_\ell-1}
+ W_{j,c,r}^{(\ell)}X_{c,t+r-\lfloor K_\ell/2\rfloor}^{(\ell-1)},
+ \quad
+ X_{j,t}^{(\ell)}=\max(0,Z_{j,2t}^{(\ell)},Z_{j,2t+1}^{(\ell)}).
+\]
+Out-of-range input positions are zero. This is cross-correlation, the convention used by the training framework.
+\begin{center}
+\begin{tabular}{lrrrr}
+\toprule
+Layer & In channels&Out channels&Kernel&Length after pool\\\midrule
+Conv 1&16&16&5&24\\
+Conv 2&16&24&3&12\\
+Conv 3&24&24&3&6\\
+\bottomrule
+\end{tabular}
+\end{center}
+The action branch reads pooled times 0--3 (96 elements); the device branch uses times 2--4 for appliance type and 3--5 for appliance number (72 each). The windows exploit the canonical sentence order without requiring explicit phoneme boundaries. Each head is affine. The single branch convolution weight count is \(16^2(5)+24(16)(3)+24^2(3)=4160\). Exported heads add \(2(96)+3(72)+3(72)=624\) weights; both branches total 8944 weights. The two convolution stacks and three heads have 136 biases. A full sequential evaluation including padded products performs 220272 MACs per inference.
+\subsection{Factorized device distribution}
+Let logits \(a\in\mathbb R^2\), \(t\in\mathbb R^3\), \(n\in\mathbb R^3\) describe action, type (light, fan, TV), and number. For a logit vector \(v\), \(\operatorname{LSE}(v)=\ln\sum_i e^{v_i}\). The type-conditioned device model uses
+\[
+ \begin{split}
+ s_{L_j}&=t_0+n_{j-1}-\operatorname{LSE}(n_0,n_1,n_2),\quad j=1,2,3,\\
+ s_{F_j}&=t_1+n_{j-1}-\operatorname{LSE}(n_0,n_1),\quad j=1,2,\\
+ s_{TV}&=t_2.
+ \end{split}
+\]
+Indeed subtracting \(\operatorname{LSE}(t)\) from all six scores gives normalized log-probabilities, whose exponentials sum to one. The common subtraction is unnecessary for argmax. Fans cannot receive number three; TV has no number. The winning class combines \(\arg\max a\) with \(\arg\max s\); it is the maximizer of the product of the two factor distributions, not proof of statistical independence of real-world speech.
+The action training branch also uses an auxiliary device classification loss (not exported). The hierarchical branch uses type and auxiliary action cross-entropy, number cross-entropy on non-TV samples, and half-weight joint device cross-entropy. The auxiliary heads are training constraints, not additional FPGA outputs.
+\subsection{Integer arithmetic}
+The quantization scheme \cite{quant} uses symmetric signed INT8 codes. A floating array \(w\) is represented by \(Q_w=\sat_{[-127,127]}(\RN(w/s_w))\), with \(s_w=\max(\max|w|/127,10^{-12})\). Layer input scales are calibrated on enrollment training views. With input code \(q\), bias code \(B_j=\RN(b_j/(s_xs_w))\) and integer weights, the accumulator is
+\[
+ A_j=B_j+\sum_i q_iQ_{w,ji},\qquad
+ |A_j|\le |B_j|+127\sum_i |Q_{w,ji}|.
+\]
+The exporter requires this bound below \(2^{31}\) per output. Since all scales are positive, integer max-pooling and ReLU can be applied to same-scale accumulators; rescaling is deferred until the next layer/head. The fixed-point multiplier is \(M=\RN(2^{24}s_xs_w/s_{\rm next})\) and requantization is
+\[
+ q'_j=\sat_{[-127,127]}(\RN(A_jM/2^{24})).
+\]
+The first conversion uses ratio \((1/32)/s_{\rm input}\). Head outputs convert directly to Q12 logits using multiplier ratio \(4096s_xs_w\). Ties-to-even rounding, signed multiplication and the order of saturation must be identical between software and RTL.
+For device log-sum-exp, use
+\[
+ \operatorname{logadd}(a,b)=\max(a,b)+\ln(1+e^{-|a-b|}).
+\]
+In Q12, let \(\delta=|a-b|\); the 4097-entry signed16 LUT represents \(4096\ln(1+e^{-i/256})\), \(i=0,\dots,4096\). A step is 16 Q12 codes; interpolate the two neighboring values with the residual and ties-to-even rounding. Differences at least 65536 codes (16 real units) use zero correction. Three-term LSE composes two logadd operations. This avoids runtime exponentials and division by arbitrary probabilities.
+Weights require 8944 bytes, biases 544 bytes, 12 multipliers 48 bytes and logadd LUT 8194 bytes, totaling 17730 bytes of logical parameter storage. Actual FPGA BRAM consumption includes independent ports, padding and placement. Model-specific arrays are regenerated per enrolled speaker; the generic DSP ROMs are shared.
+\subsection{Enrollment and export}
+The minimum enrollment is 60 accepted examples (five per command); the release default is 72 (six per command). It checks manifest completeness, roles, exact PCM and WAV hashes, uniqueness and legal segmentation before training. The final block of twelve clips is held out while selecting epochs; with minimum enrollment the other 48 clips train the model. The default trainer uses AdamW, learning rate 0.002, weight decay 0.001, seed 2027, up to 160 epochs, batch size 96, temporal jitter of up to two frames with replicated edges and Gaussian perturbation of standard deviation \(0.8/32\). These are implementation settings, not mathematical necessities. The first maximizer of each branch's validation score determines the selected epoch. The enrollment holdout is used for selection; its accuracy is not an independent test. The exported model, ROMs and reference vectors have a provenance receipt so stale parameters cannot silently enter a build.

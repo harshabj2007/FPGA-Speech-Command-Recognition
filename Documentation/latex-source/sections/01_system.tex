@@ -1,0 +1,26 @@
+\Needspace{5\baselineskip}
+\section{System scope and architecture}
+The problem is closed-vocabulary recognition, not unrestricted speech-to-text. Let
+\[
+ \mathcal D=\{L_1,L_2,L_3,F_1,F_2,TV\},\qquad
+ \mathcal A=\{\mathrm{ON},\mathrm{OFF}\}.
+\]
+The output is one of twelve ordered pairs, with class index \(2d+a\) where ON is 0 and OFF is 1. The canonical instruction is turn on/off light one/two/three, turn on/off fan one/two, or turn on/off TV. A detected utterance is not necessarily a valid command. Model scores alone do not establish out-of-vocabulary rejection or safe actuation.
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=5mm,block/.style={draw=accent!65,fill=pale,rounded corners=2pt,align=center,minimum height=8mm,text width=108mm},arr/.style={-{Latex},thick,draw=accent}]
+\node[block] (mic) {INMP441 microphone: signed 24-bit digital PCM};
+\node[block,below=of mic] (vad) {FPGA: I2S receiver, activity detector and PCM history};
+\node[block,below=of vad] (dsp) {Resampler $\to$ Hann $\to$ FFT $\to$ Mel $\to$ log $\to$ DCT};
+\node[block,below=of dsp] (norm) {Temporal interpolation and normalization: $48\times16$ signed codes};
+\node[block,below=of norm] (net) {Two INT8 temporal convolution branches: action and device};
+\node[block,below=of net] (out) {Result telemetry: USB UART or PMOD result-only UART};
+\node[block,below=of out] (sink) {Virtual: authenticated relay to Cirkit; physical: diagnostic ESP32};
+\draw[arr](mic)--(vad);\draw[arr](vad)--(dsp);\draw[arr](dsp)--(norm);\draw[arr](norm)--(net);\draw[arr](net)--(out);\draw[arr](out)--(sink);
+\end{tikzpicture}
+\caption{Active inference datapath. Python is used for enrollment, training, verification and transport, not live classification.}
+\end{figure}
+\subsection{Version boundaries}
+The previous DTW architecture is a research baseline, not an alternative active recognizer in the new release. The acquisition bitstream independently records unmodified microphone PCM for enrollment. The personalized bitstream performs the entire recognition path on the FPGA. The ESP32 is a peripheral controller; Cirkit is the virtual demonstration. Private weights, enrollment audio and resulting user-specific bitstreams are intentionally excluded from public distribution.
+\subsection{Notation}
+A signed \(B\)-bit integer is in \([-2^{B-1},2^{B-1}-1]\). A Q-format code \(u\) with \(f\) fractional bits represents \(u2^{-f}\). The symbol \(\RN\) denotes round-to-nearest, ties to even, and \(\RF\) denotes round-to-nearest, ties away from zero; these are not interchangeable. Arithmetic right shifts round towards negative infinity. Saturation clips to the stated code range. We distinguish ideal formulas from integer implementations, and clock rate from audio sample rate.

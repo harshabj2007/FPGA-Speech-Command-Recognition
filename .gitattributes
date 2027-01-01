@@ -1,0 +1,23 @@
+# Preserve ROM checksums and exact experimental bytes across platforms.
+fpga/rom/** -text
+fpga/rtl/** -text
+fpga/constraints/** -text
+data/** -text
+*.bit binary
+*.zip binary
+*.pdf binary
+*.bin binary
+
+# Preserve exact FPGA source and ROM bytes after directory migration.
+fpga/original_project/rtl/** -text
+fpga/original_project/rom/** -text
+fpga/original_project/constraints/** -text
+fpga/acquisition/rtl/** -text
+fpga/acquisition/constraints/** -text
+fpga/personalized/rtl/** -text
+fpga/personalized/rom/** -text
+fpga/personalized/constraints/** -text
+
+fpga/personalized/dsp_roms/*.mem -text
+fpga/peripheral_integration/rtl/** -text
+fpga/peripheral_integration/constraints/** -text

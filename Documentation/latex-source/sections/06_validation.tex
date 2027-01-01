@@ -1,0 +1,65 @@
+\Needspace{5\baselineskip}
+\section{Verification and measured performance}
+\subsection{Evidence hierarchy}
+A Python numerical test checks an algorithm; RTL simulation checks an implementation on given vectors; synthesis and routing establish resource and constrained timing results; physical packet capture tests an actual configured board. Each is necessary for a different claim. Correct agreement between hardware and software does not establish correct speech recognition.
+\subsection{Independent single-speaker test}
+The earlier personalized model used 60 development examples (five per command). In preliminary adaptation using the older 36 recordings, one candidate improved from 12/24 to 17/24 on the later 24 examples; after fitting all 60, 60/60 was in-sample accuracy. The model was frozen before collecting a separate 120-recording test with ten examples per command. No independent test clip was used for fitting or model selection.
+\[
+ \mathrm{accuracy}_{\rm end-to-end}=\frac{106}{120}=88.33\%,
+ \qquad \mathrm{accuracy}_{\rm legal}=\frac{106}{115}=92.17\%.
+\]
+The other fourteen were six wrong devices, three wrong same-device actions, and five segmentation/quality failures. Action-only accuracy was 112/120 and device-only 109/120. FP32 and simulated INT8 had no prediction discrepancies on the independent test; later integer reference checks agreed on all 115 legal clips and all 120 trial outcomes. The 95\% target requires at least 114 correct out of 120: it was not met. A descriptive binomial Wilson interval, for \(\hat p=k/n\) and \(z=1.96\), is
+\[
+ \frac{\hat p+z^2/(2n)\ \pm\
+ z\sqrt{\hat p(1-\hat p)/n+z^2/(4n^2)}}{1+z^2/n}
+ =[0.8137,0.9292].
+\]
+The interval assumes independent Bernoulli trials; recordings from one speaker/session may be correlated. It is not a speaker-population confidence interval.
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}\begin{axis}[reportaxis,ybar,bar width=8pt,ymin=0,ymax=10.6,ylabel={Correct out of ten},symbolic x coords={L1+,L1-,L2+,L2-,L3+,L3-,F1+,F1-,F2+,F2-,TV+,TV-},xtick=data,x tick label style={rotate=45,anchor=east},nodes near coords]
+\addplot[fill=blue!45,draw=blue] coordinates{(L1+,9)(L1-,10)(L2+,10)(L2-,9)(L3+,9)(L3-,8)(F1+,8)(F1-,8)(F2+,8)(F2-,9)(TV+,8)(TV-,10)};
+\end{axis}\end{tikzpicture}
+\caption{Independent test by class, + denotes ON, - denotes OFF. Only aggregate counts are shown.}
+\end{figure}
+\begin{center}
+\small
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{c|rrrrrrrrrrrr|r}
+\toprule
+True &\multicolumn{12}{c|}{Predicted class index}& Fail\\
+&0&1&2&3&4&5&6&7&8&9&10&11&\\\midrule
+0&9&0&0&0&0&0&0&0&0&0&0&0&1\\
+1&0&10&0&0&0&0&0&0&0&0&0&0&0\\
+2&0&0&10&0&0&0&0&0&0&0&0&0&0\\
+3&0&0&0&9&0&1&0&0&0&0&0&0&0\\
+4&0&0&0&0&9&0&0&0&0&0&0&0&1\\
+5&0&0&0&1&0&8&0&0&0&0&0&0&1\\
+6&1&0&0&0&0&0&8&0&0&0&0&0&1\\
+7&0&0&0&0&0&0&1&8&0&0&0&0&1\\
+8&0&0&0&0&0&0&0&0&8&2&0&0&0\\
+9&0&0&0&0&0&0&1&0&0&9&0&0&0\\
+10&0&0&0&0&1&0&1&0&0&0&8&0&0\\
+11&0&0&0&0&0&0&0&0&0&0&0&10&0\\\bottomrule
+\end{tabular}
+\end{center}
+\noindent Class IDs are in the device/action order from Section 1. This matrix is the archived independent-test aggregate, not a fresh hardware experiment.
+\subsection{Classifier hardware and fresh personalization}
+Before timing optimization the standalone CNN synthesis violated 100 MHz timing: WNS \(-9.979\) ns, TNS \(-736.791\) ns. Pipelining and BRAM scheduling reduced the synthesis LUT count from 2172 to 1961 and increased registers from 810 to 1060; DSP count remained six and BRAM tiles ten. Synthesis WNS improved to \(+1.499\) ns; routed WNS \(+0.186\) ns and WHS \(+0.108\) ns. Three standalone DRC warnings were reported (missing configuration-voltage properties and two DSP input-pipelining warnings). No standalone bitstream deployment is inferred from this report.
+A fresh automated pipeline run re-used the 60 eligible development/enrollment clips, not the 120 independent test clips. The selected epochs were 5 for action (10/12) and 59 for device (12/12); the integer holdout was 10/12. Maximum accumulator bounds 723509 and 557060 are specific to that new export. Simulation agreed with Python on 12/12 class winners, 24/24 action logits and 72/72 device scores. The classifier took 708481 clocks, or 7.08481 ms at 100 MHz, excluding acquisition, segmentation, DSP and transport.
+\begin{table}[htbp]\centering
+\begin{tabular}{lrrr}
+\toprule
+Metric & Earlier retained & Fresh automated & PCN2 candidate\\\midrule
+LUTs (32600) &13819&13812&14211\\
+Registers (65200)&11952&11940&12343\\
+BRAM tiles (75)&52.5&52.5&52.5\\
+DSPs (120)&25&25&25\\
+WNS (ns)&0.032&0.380&0.326\\
+WHS (ns)&0.004&0.009&0.015\\
+DRC reported checks/warnings&75&74&75\\\bottomrule
+\end{tabular}
+\caption{Distinct routed board builds, all meeting reported 100 MHz timing.}
+\end{table}
+The fresh build reported TNS and THS zero. In particular, BRAM is 70\% utilized and the positive hold margin is narrow. Remaining DRC warnings include DSP input pipelining and RAM asynchronous reset/control; reported counts can be capped by rule limits. There are no reported DRC errors, but external microphone timing is not established by the internal clock constraint. No measured power or full-system response time is available.
+\subsection{Live board evidence}
+An earlier retained-model live diagnostic pilot yielded 8/12 correctly classified commands; one no-event trial, three trials with multiple events and nine outside-window events were reported. It captured 36984 valid TRC1 packets with no invalid/gap packets or dropped samples. All 22 DONE events agreed exactly with the Python replay on hardware-selected segment feature count, CRC, logits and class. Two non-DONE events were not scored. This establishes numerical consistency on those captured events, not 100\% speech accuracy. The operator reported intermittent wiring disturbance; exact causal attribution was not established. Neither the fresh automated model's independent accuracy nor its fresh physical pilot is established.

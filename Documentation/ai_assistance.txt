@@ -1,0 +1,37 @@
+AI PROMPTS / ASSISTANCE DISCLOSURE — CONSOLIDATED REGISTER
+Signal Processing Project, 2026
+
+Note: This is a concise, topic-organized summary of substantive prompts and
+requests made to ChatGPT throughout the project. It is NOT a verbatim or exhaustive
+transcript of every chat message, follow-up, correction, and debugging log. 
+
+01. Explore feasibility, hardware resources, and an FPGA-based speech recognition project.
+02. Research INMP441 microphone/I2S acquisition and Real Digital Boolean pin assignments.
+03. Review ASR research on MFCC, log-Mel, CNN, HMM/GMM, CTC, and FPGA acceleration.
+04. Develop and debug I2S clock generation and signed 24-bit microphone sample capture.
+05. Construct Verilog testbenches and verify sample alignment and negative sample reconstruction.
+06. Interpret Vivado ILA microphone captures and analyze the 1 kHz acoustic reference tone.
+07. Implement and test ESP32 LEDs, OLED/I2C, and DRV8833 motor interfaces.
+08. Study and implement audio history buffers, VAD segmentation and speech boundaries.
+09. Implement a rational 48,828.125 Hz to 16 kHz resampler and compare its integer behavior.
+10. Implement Hann windowing, FFT512, Mel filterbank, log compression and DCT MFCC stages.
+11. Investigate INT8/depthwise-separable CNN and CTC speech-command alternatives and limitations.
+12. Evaluate resource-efficient DTW matching on quantized speech features.
+13. Implement per-utterance normalization and fixed-size 48x16 feature encoding.
+14. Construct a coefficient-specific 4-bit quantizer and DTW template/cost ROM files.
+15. Develop and debug sequential FPGA DTW classifier RTL and its winner/runner-up outputs.
+16. Perform Python/RTL numerical equivalence checks with real captured speech features.
+17. Review FPGA synthesis, timing closure, BRAM/LUT/DSP resource use, and DRC warnings.
+18. Build a UART telemetry packet format, checksum parser, and diagnostic capture script.
+19. Collect and analyze 60-recording physical validation and 120-recording calibration datasets.
+20. Compare representative reference templates and offline multiple-template DTW strategies.
+21. Replace the original template ROM with a calibration-derived single-medoid bank.
+22. Revalidate new FPGA bitstream, timing reports, and live recognition on nine targeted samples.
+23. Mirror FPGA UART TX onto PMOD C and connect it directly to ESP32 UART2 RX.
+24. Write and debug ESP32 binary packet parsing and class-to-device action mapping.
+
+AI contribution types: conceptual explanations; code draft/revision assistance;
+LaTeX editing; bibliography discovery; Python data analysis; test planning;
+Verilog/Arduino debugging; interpretation of Vivado reports. All experimental
+observations and reported hardware operation were obtained/reported by the project
+team, and code/results should be reviewed by the authors before submission.

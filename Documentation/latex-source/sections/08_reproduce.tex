@@ -1,0 +1,42 @@
+\Needspace{5\baselineskip}
+\section{Reproducibility, evidence and limitations}
+\subsection{Public source and per-speaker workflow}
+The public repository should contain acquisition and personalized RTL, generic DSP ROMs, Python fixed-point reference and training utilities, build scripts, verification infrastructure, integration firmware and documentation. It must not contain original-speaker audio, generated user-specific weights/ROMs, private traces, relay secrets or personalized bitstreams. Use the root commands documented in \src{PERSONALIZATION.md}, \src{SETUP.md}, and \src{scripts/README.md}. The intended sequence is:
+\begin{enumerate}
+\item \src{bash scripts/setup_environment.sh --check} verifies environment dependencies. Program the acquisition configuration.
+\item \src{bash scripts/record_enrollment.sh my_voice --port /dev/ttyUSB1} records the balanced enrollment, listening to each clip before accepting it.
+\item \src{bash scripts/verify_enrollment.sh my_voice} verifies the completed plan, manifest, hashes, legality and uniqueness; missing or invalid recordings block training.
+\item \src{bash scripts/personalize.sh train my_voice} trains and exports a private run. Use its printed run path for the simulate, build and activate modes of the same script. Activation is explicit; programming is separate.
+\item Follow the FPGA board programming guide, compare expected event vectors to RTL, check routed timing and DRC, and then test a separate set of recordings. Do not train or tune using independent test results.
+\item Follow Section 7 for virtual demonstration and the separate peripheral guide for physical diagnostic operation.
+\end{enumerate}
+Vivado 2026.1 was the tested tool version. On the development Linux system missing \src{libncurses.so.5} prevented XSim/GUI startup; an existing local compatibility library path resolved the user's failure. This is a host-specific workaround, not a requirement to install legacy packages on every system. Consult the setup guide and AMD support matrix for the installed version and distribution.
+\subsection{Implementation and evidence map}
+\begin{longtable}{p{.43\linewidth}p{.49\linewidth}}
+\toprule
+Source or guide & Purpose\\\midrule
+\endhead
+\src{fpga/acquisition/} & PCM capture, FIFO, packet encoder, UART qualification and capture builds.\\
+\src{fpga/personalized/rtl/} & Active microphone DSP, VAD, ring history, feature extraction, fixed-point CNN, trace top.\\
+\src{fpga/personalized/dsp_roms/} & Generic fixed-point coefficient ROMs, not speaker model weights.\\
+\src{fpga/personalized/scripts/} & GUI and batch flows, simulation, reports and programming.\\
+\src{python/signal_processing/} & Integer arithmetic references and numerical DSP investigations.\\
+\src{python/speech_recognition/vad.py}, \src{features.py}, \src{normalization.py} & Matched front end for offline enrollment and replay.\\
+\src{python/speech_recognition/networks.py}, \src{train_enrolled.py}, \src{integer_model.py} & Training architecture, selection, quantization, integer reference.\\
+\src{python/speech_recognition/enrollment.py}, \src{deploy_enrolled.py} & Enrollment integrity and staged private deployment.\\
+\src{python/cirkit_bridge/} & Diagnostic parser and authenticated virtual forwarding.\\
+\src{fpga/peripheral_integration/}, \src{esp32/} & Optional separate diagnostic peripheral path.\\
+\src{Documentation/architecture.md} & Aggregate evidence ledger, build versions and limitations.\\
+\src{Documentation/cirkit_integration/README.md} & Exact virtual setup and troubleshooting.\\
+\src{Documentation/latex-source/generate_figures.py} & Rebuild plots from generic DSP coefficients and deterministic non-speech probes.\\\bottomrule
+\end{longtable}
+The historical experimental results in Section 4 and the independent aggregate in Section 6 came from archived development logs; individual private test results and superseded experiment scripts are not necessarily present in the public source. The tables describe observations, not reproducible claims for every new speaker. New build reports are stored under the private run-local verification directory. Reproduce generic DSP figures with the script in the LaTeX source directory; no voice files are required.
+\Needspace{14\baselineskip}
+\subsection{Remaining research questions}
+\begin{itemize}
+\item Establish independent accuracy for each newly enrolled user and quantify between-session/speaker variation. The 95\% target is open.
+\item Improve microphone/endpoint robustness and semantic rejection using explicitly separated validation data; silence suppression alone does not reject arbitrary speech.
+\item Report external I/O timing, address remaining RAM/DSP DRC warnings and measure end-to-end latency and power rather than estimating them from classifier cycles.
+\item Validate physical ESP32 compilation and bench operation separately before any automatic actuation; demonstrate all twelve virtual commands with a retained acceptance record.
+\end{itemize}
+These are extensions of the implemented design, not capabilities claimed in this report.

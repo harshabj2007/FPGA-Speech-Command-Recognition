@@ -1,0 +1,48 @@
+\Needspace{5\baselineskip}
+\section{Recognition investigations and model selection}
+\subsection{From continuous transcription to restricted commands}
+The initial continuous speech-to-text proposal was superseded by the requirement that recognition run on the FPGA itself. HMM/GMM and CTC were studied in the earlier design process; a CTC prototype did not establish a usable completed implementation. They are not deployed, and no quantitative comparison with an implemented HMM is claimed. The task was narrowed to twelve commands.
+\subsection{Dynamic time warping baseline}
+DTW \cite{dtw} was implemented as a template matcher over the normalized time sequence. For two sequences \(X,Y\), the local distance in the baseline is a sum of squared differences of decoded coefficient centroids. The dynamic program
+\[
+ D_{ij}=c(X_i,Y_j)+\min(D_{i-1,j},D_{i,j-1},D_{i-1,j-1})
+\]
+has boundary \(D_{00}=0\), other row/column-zero values infinite, and excludes cells outside \(|i-j|\le B\). The score is \(D_{48,48}\), not an average over path length. For \(N=48,B=10\), the band has \(N(2B+1)-B(B+1)=898\) cells; a path can visit at most \(2N-1=95\) cells. Only two cost rows need be retained. In hardware the finite infinity sentinel is \(2^{31}-1\). Equal class scores resolve to the lower index.
+\subsubsection{Scalar quantization and medoids}
+Historical four-bit scalar codebooks used 16 centroids per coefficient. For sorted training scalar values \(v_1,\dots,v_n\), the optimal constant center of an interval is its mean, and
+\[
+ S(i,j)=\sum_{h=i}^j v_h^2-\frac{(\sum_{h=i}^j v_h)^2}{j-i+1}.
+\]
+The minimum interval-clustering SSE obeys \(F(k,j)=\min_{i\le j}[F(k-1,i-1)+S(i,j)]\), with \(F(0,0)=0\). Training chooses boundaries; evaluation uses the frozen nearest-centroid table (lower-index tie). A cost LUT of \(16\times16\times16=4096\) entries stores centroid-distance costs, avoiding runtime multiplication. Twelve templates have \(12\times48\times16/2=4608\) bytes of codes; the query has 384 bytes. One class medoid minimizes \(\sum_{j\in\mathcal C}d_{\rm DTW}(i,j)\) over candidate \(i\in\mathcal C\). Increasing the number of medoids trades more memory and comparisons against coverage of training variations.
+\subsection{Measured limitations of DTW}
+The initial physical pilot had valid segmentation for 12/12 commands but only 4/12 correct. The later 36-command development set exposed both endpoint and recognition problems. The high-pass/activity boundary experiments recovered legal segmentation from 30/36 to 36/36 in the tested configuration. Wider alignment bands and more medoids did not consistently transfer from synthetic to real data. Example development results:
+\begin{center}
+\begin{tabular}{p{.56\linewidth}rr}
+\toprule
+Configuration & Physical & Synthetic\\\midrule
+One medoid, band 10 &22/36&8/72\\
+One medoid, band 16 or wider &26/36&--\\
+Four medoids, band 10 &12/36&65/72\\
+Factorized DTW, uniform weights &12/36&435/504\\
+Factorized DTW, half-weight C9--C16 &16/36&452/504\\
+\bottomrule
+\end{tabular}
+\end{center}
+The 72-clip synthetic subset and the 504-clip validation population are different experiments. Their numerical results are not interchangeable. The physical clips were repeatedly inspected during development, hence none of these counts is independent final test accuracy. Small-margin wrong commands and out-of-vocabulary speech remained unresolved. Margin thresholds traded false accepts against false rejection; they did not qualify a universal rejection gate.
+\subsection{Synthetic data and learned models}
+Synthetic audio from arbitrary input rates was converted to the exact microphone-rate representation and then processed through the same 16 kHz DSP path. The learned model was not supplied with incompatible nominal sample rates. A representative training cache had 4032 synthetic views, 4022 legal; validation had 504 views, 495 legal. Failed segmentation counts must not disappear from end-to-end denominators.
+Temporal convolution shares weights over time, can learn local multi-coefficient patterns, and can be evaluated with bounded memory and integer MACs. It does not require comparing each utterance to every template. We compared compact MLP and convolutional alternatives before selecting a factorized temporal CNN:
+\begin{center}
+\begin{tabular}{lrr}
+\toprule
+Development configuration & Synthetic & Physical\\\midrule
+MLP FP32 &379/504&13/36\\
+Compact CNN FP32 &456/504&20/36\\
+Compact CNN simulated INT8 &453/504&20/36\\
+Temporal FactorCNN FP32 &449/504&23/36\\
+\bottomrule
+\end{tabular}
+\end{center}
+Feature ablation investigated log-Mel and cepstral inputs; on matched runs, log-Mel band inputs averaged 452/504 and 21.5/36 versus MFCC 420/504 and 15/36. These are means across two development runs, not individual integer counts. MFCC was retained for the established DSP implementation and verification, not because this ablation demonstrated superiority. Acoustic augmentation gave 461/504 synthetic but 18/36 physical versus 456/504 and 20/36 baseline. Distillation also did not consistently improve physical recognition. A closed-vocabulary external wav2vec2 check matched 30/36 development commands, suggesting that many recordings contained recognizable speech, but it is not ground truth or part of deployment.
+\subsection{Decision to personalize}
+Synthetic diversity is useful, but the acoustic transfer to one real microphone and speaker was insufficient. A personalized classifier was selected instead of indefinite tuning on a small reused development corpus. The intended public release teaches each speaker to enroll and generate private ROMs rather than distributing a model fitted to the original speaker. That solves the reproducibility and privacy problem, not the generalization problem: speaker-independent recognition remains unverified.

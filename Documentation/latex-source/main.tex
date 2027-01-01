@@ -1,0 +1,22 @@
+% !TeX program = pdflatex
+% Main entry point. Compile from this directory.
+\documentclass[a4paper,11pt,onecolumn]{article}
+\input{preamble/packages}
+\input{preamble/style}
+\input{preamble/metadata}
+\input{preamble/macros}
+\begin{document}
+\input{frontmatter/title}
+\input{frontmatter/abstract}
+\tableofcontents
+\clearpage
+\input{sections/01_system}
+\input{sections/02_acquisition}
+\input{sections/03_dsp}
+\input{sections/04_investigations}
+\input{sections/05_cnn}
+\input{sections/06_validation}
+\input{sections/07_integration}
+\input{sections/08_reproduce}
+\input{references}
+\end{document}

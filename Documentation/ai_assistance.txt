@@ -1,37 +1,120 @@
-AI PROMPTS / ASSISTANCE DISCLOSURE — CONSOLIDATED REGISTER
-Signal Processing Project, 2026
 
-Note: This is a concise, topic-organized summary of substantive prompts and
-requests made to ChatGPT throughout the project. It is NOT a verbatim or exhaustive
-transcript of every chat message, follow-up, correction, and debugging log. 
+AI ASSISTANCE AND DEVELOPMENT DISCLOSURE
+FPGA Speech Command Recognition Project
+Development period: 2026–2027
 
-01. Explore feasibility, hardware resources, and an FPGA-based speech recognition project.
-02. Research INMP441 microphone/I2S acquisition and Real Digital Boolean pin assignments.
-03. Review ASR research on MFCC, log-Mel, CNN, HMM/GMM, CTC, and FPGA acceleration.
-04. Develop and debug I2S clock generation and signed 24-bit microphone sample capture.
-05. Construct Verilog testbenches and verify sample alignment and negative sample reconstruction.
-06. Interpret Vivado ILA microphone captures and analyze the 1 kHz acoustic reference tone.
-07. Implement and test ESP32 LEDs, OLED/I2C, and DRV8833 motor interfaces.
-08. Study and implement audio history buffers, VAD segmentation and speech boundaries.
-09. Implement a rational 48,828.125 Hz to 16 kHz resampler and compare its integer behavior.
-10. Implement Hann windowing, FFT512, Mel filterbank, log compression and DCT MFCC stages.
-11. Investigate INT8/depthwise-separable CNN and CTC speech-command alternatives and limitations.
-12. Evaluate resource-efficient DTW matching on quantized speech features.
-13. Implement per-utterance normalization and fixed-size 48x16 feature encoding.
-14. Construct a coefficient-specific 4-bit quantizer and DTW template/cost ROM files.
-15. Develop and debug sequential FPGA DTW classifier RTL and its winner/runner-up outputs.
-16. Perform Python/RTL numerical equivalence checks with real captured speech features.
-17. Review FPGA synthesis, timing closure, BRAM/LUT/DSP resource use, and DRC warnings.
-18. Build a UART telemetry packet format, checksum parser, and diagnostic capture script.
-19. Collect and analyze 60-recording physical validation and 120-recording calibration datasets.
-20. Compare representative reference templates and offline multiple-template DTW strategies.
-21. Replace the original template ROM with a calibration-derived single-medoid bank.
-22. Revalidate new FPGA bitstream, timing reports, and live recognition on nine targeted samples.
-23. Mirror FPGA UART TX onto PMOD C and connect it directly to ESP32 UART2 RX.
-24. Write and debug ESP32 binary packet parsing and class-to-device action mapping.
+1. PURPOSE
 
-AI contribution types: conceptual explanations; code draft/revision assistance;
-LaTeX editing; bibliography discovery; Python data analysis; test planning;
-Verilog/Arduino debugging; interpretation of Vivado reports. All experimental
-observations and reported hardware operation were obtained/reported by the project
-team, and code/results should be reviewed by the authors before submission.
+This document records the substantive use of generative AI during
+the research, implementation, verification and documentation of
+the project.
+
+ChatGPT was used extensively as a technical learning, research,
+programming and engineering assistance tool.
+
+This document is a consolidated disclosure, not a verbatim or
+exhaustive transcript of all interactions.
+
+2. THEORETICAL AND RESEARCH ASSISTANCE
+
+AI assistance included:
+
+- Digital signal processing theory and mathematical derivations.
+- Digital microphone acquisition and I2S communication.
+- Multirate signal processing and polyphase FIR architectures.
+- FFT algorithms, window functions, Mel filters and MFCCs.
+- Fixed-point arithmetic and quantization.
+- Dynamic Time Warping, medoid selection and classification.
+- CTC, HMM, GMM and neural-network recognition alternatives.
+- Temporal convolutional networks and hierarchical classification.
+- Model compression and hardware resource considerations.
+- Literature discovery and experimental methodology.
+
+3. SOFTWARE DEVELOPMENT
+
+AI contributed to the generation, revision and debugging of
+Python implementations for:
+
+- Audio acquisition and recording integrity.
+- Synthetic speech dataset development.
+- Fixed-point signal processing references.
+- Voice activity detection investigations.
+- DTW and CNN experiments.
+- Personalized model training and quantization.
+- Model ROM generation and verification.
+- Evaluation metrics and confusion matrices.
+- UART packet parsing and virtual integration.
+
+4. FPGA DEVELOPMENT
+
+AI contributed to RTL design, implementation, modification
+and debugging, including:
+
+- I2S microphone acquisition.
+- PCM buffering and segmentation.
+- Rational resampling and MFCC extraction.
+- Historical DTW recognition architecture.
+- Personalized INT8 CNN inference.
+- BRAM scheduling and arithmetic pipelining.
+- UART packet generation and diagnostic interfaces.
+- SystemVerilog testbenches.
+- Vivado project automation and build scripts.
+- Timing, utilization and DRC report interpretation.
+
+5. SYSTEM INTEGRATION
+
+AI assistance included:
+
+- ESP32 peripheral-control firmware.
+- FPGA-to-ESP32 UART integration.
+- Virtual Cirkit Designer integration.
+- Authenticated message transport.
+- Diagnostic and verification utilities.
+- Automated enrollment, training and deployment workflows.
+
+6. DOCUMENTATION AND OPEN-SOURCE PREPARATION
+
+AI contributed to drafting and revising:
+
+- Mathematical technical reports.
+- LaTeX equations and PGFPlots figures.
+- Hardware and wiring documentation.
+- README files and setup instructions.
+- Personalization and deployment guides.
+- Contribution guidelines.
+- Repository audits and release preparation.
+
+7. EXPERIMENTAL EVIDENCE AND HUMAN INVOLVEMENT
+
+The project author and team members directed the project,
+made engineering decisions, performed physical hardware
+experiments, collected recordings and evaluated results.
+
+AI generated and revised substantive portions of the software,
+RTL, mathematical explanations and documentation. AI also
+assisted with automated simulations, numerical tests and
+analysis where execution environments were available.
+
+Physical hardware observations were obtained or reported by
+the human operators. AI-generated interpretations and
+implementations were reviewed against available experimental
+evidence.
+
+Simulation results, numerical agreement and timing closure
+are distinguished from physical recognition performance.
+
+8. RESPONSIBILITY AND LIMITATIONS
+
+AI assistance does not independently establish correctness,
+originality, experimental validity or hardware safety.
+
+The project authors remain responsible for reviewing the
+implementation, verifying reported results, checking cited
+references, respecting applicable licensing requirements,
+and documenting limitations.
+
+The project does not claim that every implementation was
+written independently without AI assistance.
+
+This disclosure should be read alongside the technical report,
+development documentation and repository history.

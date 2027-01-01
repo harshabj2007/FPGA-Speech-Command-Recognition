@@ -1,57 +1,115 @@
+
 # Contributing
 
-This project welcomes signal-processing, embedded-ML, FPGA and verification contributions. The v1.0.0 baseline is a personalized twelve-command recognizer, not unrestricted ASR or speaker authentication. We value reproducible negative results as well as improvements.
+Contributions from students, researchers, engineers and FPGA enthusiasts are welcome.
 
-## Start here
+This project provides a personalized, FPGA-based speech recognition system for smart-home demonstrations. Our objective is to explore resource-efficient signal processing, hardware-accelerated machine learning and embedded system design.
 
-1. Read [the system architecture](Documentation/architecture.md) and [technical report](Documentation/technical-report.pdf).
-2. Follow [SETUP.md](SETUP.md) and [PERSONALIZATION.md](PERSONALIZATION.md). Do not assume that the author's checkpoints, enrollment or bitstream exist.
-3. Check [research directions](research/README.md). Discuss a proposed architectural or algorithmic change in an issue before implementing it. Pick a focused task, create a branch from the current main or v1.0.0 baseline, and open a pull request mentioning the issue.
-4. Run the relevant tests. Include the exact command, tool version, outcome and limiting assumptions. Do not upload private test input, a generated model, logs containing private paths, or credentials.
+Both successful improvements and well-documented negative experimental results are valuable.
 
-## Entry points
+## Getting Started
 
-| Area | Suggested first task | Where |
-|---|---|---|
-| DSP and fixed point | Derive/measure filter response, rounding error, alias rejection, FFT/window and feature alternatives | [Numerical references](python/signal_processing/README.md) |
-| Model design | Quantization-aware training, temporal feature ablation, compact architectures, independent evaluation | [Training and integer model](python/speech_recognition/README.md) |
-| NanoQuant paper investigation | Read the paper, extract reproducible claims, propose comparable small-model experiments | [Research plan](research/nanoquant/README.md) |
-| RTL | Improve BRAM scheduling, DSP pipelining, boundary checking and timing | [RTL inventory](fpga/personalized/rtl/README.md) |
-| Verification | Add deterministic or independently licensed fixtures; test arithmetic, UART and stage equivalence | [Testbenches](fpga/personalized/testbenches/README.md) |
-| Integration | Improve diagnostics, error reporting, portability and authenticated virtual transport | [Cirkit guide](Documentation/cirkit_integration/README.md) |
-| Documentation | Correct equations, explain assumptions and provide reproducible figures | [Report source](Documentation/latex-source/README.md) |
+1. Read the [technical report](Documentation/technical-report.pdf).
+2. Understand the [system architecture](Documentation/architecture.md).
+3. Follow the [environment setup](SETUP.md) and [personalization guide](PERSONALIZATION.md).
+4. Explore the source directories and their respective README files.
+5. Open an issue describing your proposed contribution before making substantial architectural changes.
 
-## Verification before submitting
+## Areas of Contribution
 
-Use the applicable commands below. The tools indicated in SETUP.md must be installed. Keep physical actuators disconnected.
+| Research Area | Potential Investigations |
+|---|---|
+| Signal Processing | Filter design, polyphase decomposition, window functions, FFT architectures and acoustic feature extraction |
+| Speech Recognition | Alternative classifiers, temporal modeling, speaker adaptation and improved recognition accuracy |
+| Model Optimization | Quantization, pruning, knowledge distillation and memory-efficient neural networks |
+| FPGA Architecture | Parallel processing, pipelining, BRAM optimization, DSP utilization and timing closure |
+| FPGA-Only Control | Migration from the hybrid FPGA–ESP32 architecture to FPGA-native peripheral control |
+| Verification | Numerical equivalence, testbench development, hardware validation and fault detection |
+| Integration | Improved virtual demonstrations, portability and diagnostic interfaces |
+| Documentation | Mathematical derivations, technical explanations and reproducible experiments |
 
-- bash scripts/setup_environment.sh --check
-- python python/acquisition/test_pcm_protocol.py
-- bash fpga/acquisition/scripts/run_uart_diagnostic_sim.sh
-- bash fpga/acquisition/scripts/run_pcm_acquisition_sim.sh
-- bash fpga/personalized/scripts/run_vad_equivalence.sh
-- bash fpga/personalized/scripts/run_trace_tests.sh
-- bash fpga/peripheral_integration/scripts/run_peripheral_sim.sh
-- For model/RTL changes, enroll locally, train and run bash scripts/personalize.sh simulate "$RUN". If routing is applicable, run the build flow and include aggregate timing, utilization and DRC (not the generated artifact).
-- For Markdown/LaTeX changes, verify relative links and compile with bash Documentation/latex-source/build_report.sh.
-- Run bash scripts/audit_release.sh in the Git checkout and inspect the staged diff.
+## FPGA-Only Control Architecture
 
-The report's historical 106/120 independent result is not a benchmark all users can reproduce from shared audio (we intentionally do not ship it). Do not tune on independent-test labels. Report all-trial accuracy, legal-segment accuracy, action/device error breakdown, rejection/false accepts, per-class counts, and the test population. Keep enrollment/model-selection and evaluation data separate. Distinguish simulated INT8 from exact integer reference, RTL parity, route closure and physical recognition.
+The current implementation separates recognition and peripheral control:
 
-## Implementation expectations
+    Microphone → FPGA → ESP32 → Peripherals
 
-- Make small, reviewable changes with descriptive commit messages and matching documentation.
-- Keep live inference on FPGA; do not silently substitute a host classifier.
-- Preserve arithmetic semantics (scale, rounding, saturation, signed widths, accumulator bounds) and protocol compatibility, or explicitly document/version changes.
-- Provide a Python reference and vector tests for any altered RTL arithmetic. Compare the actual synthesized/implemented device only at the same clock and constraints.
-- Do not enable speech-only physical actuation. Diagnostic/virtual operation is the supported baseline.
-- Do not publish raw voice, derived speaker features, weights, private model ROMs, generated bitstreams, enrollment manifests, private receipts or session keys. Generic DSP coefficient memories and deterministic testbenches are allowed after review.
-- Only contribute material you have rights to distribute, with attribution; see [LICENSE-SCOPE.md](LICENSE-SCOPE.md). Mention AI assistance where it materially affects the contribution and verify the result independently.
-- Be constructive: explain the problem, support claims with evidence, review the work rather than the person, and respect participant privacy.
+A potential research direction is to eliminate the ESP32 from the physical control path:
 
-## Pull request checklist
+    Microphone → FPGA → Peripheral Interfaces → Peripherals
 
-- [ ] Scope and motivation described; baseline identified.
-- [ ] Reproduction instructions and tests, including limitations.
-- [ ] No private data/credentials, unsupported accuracy claims or undisclosed third-party assets.
-- [ ] Relevant README/report updated; no unintended changes to unrelated files.
+This would involve investigating:
+
+- FPGA-based command decoding and control state machines.
+- GPIO-based LED control.
+- Hardware PWM generation for motor controllers.
+- I2C master architecture for OLED displays.
+- Peripheral scheduling and resource sharing.
+- Reset behavior, fault handling and safe default output states.
+- Resource utilization and timing comparisons against the hybrid implementation.
+
+The proposed architecture should retain suitable external electrical interfaces and motor drivers. FPGA GPIO must not directly drive motors or household electrical loads.
+
+This is a proposed research direction, not an implemented or validated capability of v1.0.0. Physical actuator validation must be conducted separately from speech recognition.
+
+## Experimental Methodology
+
+Contributors proposing algorithmic improvements should:
+
+1. Establish a reproducible baseline.
+2. Explain the mathematical motivation for the proposed method.
+3. Evaluate the method using controlled experiments.
+4. Separate training, validation and independent test datasets.
+5. Compare numerical accuracy, memory requirements and computational complexity.
+6. Verify fixed-point arithmetic before implementing FPGA hardware.
+7. Document limitations and unsuccessful experiments.
+
+The historical independent recognition accuracy of 88.33% applies to one enrolled speaker and must not be interpreted as a generalized performance guarantee.
+
+## Verification
+
+Run the relevant tests before submitting changes:
+
+```bash
+bash scripts/setup_environment.sh --check
+
+python python/acquisition/test_pcm_protocol.py
+
+bash fpga/personalized/scripts/run_vad_equivalence.sh
+
+bash fpga/personalized/scripts/run_trace_tests.sh
+
+bash fpga/peripheral_integration/scripts/run_peripheral_sim.sh
+
+bash scripts/audit_release.sh
+```
+
+Additional RTL, synthesis, implementation and physical tests should be performed when applicable.
+
+Clearly distinguish Python evaluation, RTL simulation, routed timing results and physical hardware measurements.
+
+## Privacy and Licensing
+
+Do not publish:
+
+- Personal voice recordings.
+- Speaker-derived feature captures.
+- Personalized model parameters or generated ROMs.
+- Generated bitstreams.
+- Private enrollment manifests or credentials.
+
+Only contribute material you have permission to distribute.
+
+Refer to [LICENSE-SCOPE.md](LICENSE-SCOPE.md) for licensing and attribution requirements.
+
+## Pull Request Guidelines
+
+- Create a separate branch for your contribution.
+- Explain the problem and proposed solution.
+- Include mathematical justification where applicable.
+- Provide reproducible test results.
+- Update relevant documentation.
+- Disclose material AI assistance.
+- Avoid introducing unrelated changes.
+
+All contributions should preserve the reproducible v1.0.0 baseline unless an architectural change is explicitly proposed and reviewed.
